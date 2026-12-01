@@ -2,7 +2,9 @@
  * Fail the run before any work starts if a file it would publish already exists. publishDir's
  * overwrite: false would leave such a file in place silently, and registration would then record a file this run
  * didn't write.
- * main.nf doesn't call it on -resume, so a resumed run doesn't trip over the files its own earlier attempt published.
+ * A task, not a function in main.nf, so that -resume skips it: once it has passed, Nextflow caches it, and a resumed
+ * run doesn't trip over the files its own earlier attempt published. One that failed isn't cached, so it checks
+ * again.
  * Runs natively in the Nextflow process (exec:), so it needs no container or VM.
  */
 process PREFLIGHT {
@@ -20,4 +22,7 @@ process PREFLIGHT {
         log.error(message)
         error(message)
     }
+    // Nextflow reuses a cached task only if its work dir exists. A native task writes nothing there, and on GCS a
+    // directory with no objects in it doesn't exist, so without this marker -resume would check again
+    task.workDir.resolve('preflight.passed').text = outputs.collect { uri -> "${uri}\n" }.join()
 }
