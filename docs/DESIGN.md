@@ -118,9 +118,10 @@ clashes are caught up front.
 
 - **Run records:** the run fails if `genotyping_samplesheets/<arGuid>/samplesheet.tsv` already exists. This
   check is skipped on `-resume`.
-- **Outputs (`PREFLIGHT`, a cached native `exec:` process):** before anything is genotyped, every URI the run
+- **Outputs (`PREFLIGHT`, a native `exec:` process):** before anything is genotyped, every URI the run
   would publish is checked: each to-genotype SG's gVCF, `.tbi` and gVCF QC files, and each QC-only SG's gVCF QC
-  files. If any exist, the run fails and lists them all. An unregistered gVCF at an SG's destination is a clash:
+  files. If any exist, the run fails and lists them all. This check is also skipped on `-resume`: the files a
+  resumed run finds are its own earlier attempt's. An unregistered gVCF at an SG's destination is a clash:
   the run only registers files it wrote. cpg-flow's QC files live at `[exome/]qc/<sg>.variant_calling_*`, so
   they never clash with `[exome/]gvcf_qc/<sg>/`.
 

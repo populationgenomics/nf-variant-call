@@ -210,7 +210,7 @@ workflow {
     // every run starts from a sheet built from Metamist: SGs are discovered through cohorts, or queried directly,
     // and one of the two lists is empty. A resumed run takes the sheet from the cache, not from Metamist, which
     // would by now see the SGs its first attempt registered as genotyped. So it carries on with the same SGs, and
-    // the cached pre-flight check lets its own published files through
+    // skips the pre-flight check, which would trip over its own published files
     def cohorts = params.cohorts ? idList(params.cohorts) : []
     def sgids = params.sgids ? idList(params.sgids) : []
     def sheet = BUILD_SAMPLESHEET(
@@ -223,17 +223,24 @@ workflow {
         runDir(),
     )
 
+    // genotyped SGs that aren't QC-only publish nothing, and go no further
+    def publishing = sheet
+        .splitCsv(header: true, sep: '\t')
+        .map { r -> parseRow(r) }
+        .filter { meta -> meta.kind != 'genotyped' }
+
     // hold every SG that publishes anything until the whole sheet has passed the pre-flight check, so a clash fails
-    // the run before any work starts. Genotyped SGs that aren't QC-only publish nothing, and go no further
-    def rows = PREFLIGHT(
-        sheet
-            .splitCsv(header: true, sep: '\t')
-            .map { r -> parseRow(r) }
-            .filter { meta -> meta.kind != 'genotyped' }
-            .toList()
-            .map { metas -> [metas, metas.collectMany { meta -> outputs(meta).values() }.unique()] }
-    )
-        .flatMap { metas -> metas }
+    // the run before any work starts. A resumed run skips it, as it does the run-records check: the files it finds
+    // are its own earlier attempt's, which publishDir keeps and the cache picks up
+    def checked = workflow.resume
+        ? publishing
+        : PREFLIGHT(
+            publishing
+                .toList()
+                .map { metas -> [metas, metas.collectMany { meta -> outputs(meta).values() }.unique()] }
+        ).flatMap { metas -> metas }
+
+    def rows = checked
         .branch { meta ->
             to_genotype: meta.kind == 'to_genotype'
             qc_only: meta.kind == 'qc_only'
