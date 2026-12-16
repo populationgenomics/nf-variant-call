@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PyCharm
+.idea
+# Nextflow
+work/
+results/
+.nextflow/
+.nextflow.log*
